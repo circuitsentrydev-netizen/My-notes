@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "main": "expo/AppEntry.js",
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --host lan --go",
+    "start:lan": "expo start --host lan --go",
+    "start:clear": "expo start --host lan --go --clear",
+    "start:tunnel": "expo start --tunnel --go",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web"
