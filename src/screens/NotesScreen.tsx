@@ -44,10 +44,14 @@ export default function NotesScreen({ navigation }: any) {
     });
   }, [notes, category, search, sortNewest]);
 
+  // Open an existing note using its ID.
   const handleEdit = (item: Note) => {
-    navigation.navigate('AddEditNote', { note: item });
+    navigation.navigate('AddEditNote', {
+      noteId: item.id,
+    });
   };
 
+  // Delete note with confirmation.
   const handleDelete = (id: string) => {
     Alert.alert(
       'Delete Note',
@@ -90,8 +94,8 @@ export default function NotesScreen({ navigation }: any) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => handleDelete(item.id)}
             style={styles.deleteButton}
+            onPress={() => handleDelete(item.id)}
           >
             <Ionicons
               name="trash-outline"
