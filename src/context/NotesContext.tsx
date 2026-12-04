@@ -1,4 +1,13 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
+
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  ReactNode,
+} from 'react';
+
 import { Note, Category } from '../types';
 import { storage } from '../utils/storage';
 import { useAuth } from './AuthContext';
@@ -19,6 +28,7 @@ const NotesContext = createContext<NotesContextType | undefined>(undefined);
 
 export function NotesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+
   const [notes, setNotes] = useState<Note[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -28,12 +38,12 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
       return;
     }
-    setIsLoading(true);
+
     try {
-      const all = await storage.getNotes();
-      setNotes(all.filter(n => n.userId === user.id));
-    } catch (e) {
-      console.error('Failed to load notes', e);
+      const allNotes = await storage.getNotes();
+      setNotes(allNotes.filter(note => note.userId === user.id));
+    } catch (error) {
+      console.error('Failed to load notes:', error);
     } finally {
       setIsLoading(false);
     }
@@ -43,61 +53,98 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     refreshNotes();
   }, [refreshNotes]);
 
-  const addNote = useCallback(async (data: Omit<Note, 'id' | 'userId' | 'dateAdded'>) => {
+  const addNote = useCallback(async (
+    data: Omit<Note, 'id' | 'userId' | 'dateAdded'>
+  ) => {
     if (!user) return;
+
     const newNote: Note = {
       ...data,
       id: Date.now().toString() + Math.random().toString(36).slice(2),
       userId: user.id,
       dateAdded: new Date().toISOString(),
     };
-    const all = await storage.getNotes();
-    all.push(newNote);
-    await storage.saveNotes(all);
+
+    const allNotes = await storage.getNotes();
+
+    allNotes.push(newNote);
+
+    await storage.saveNotes(allNotes);
     await refreshNotes();
   }, [user, refreshNotes]);
 
-  const updateNote = useCallback(async (id: string, updates: Partial<Note>) => {
-    const all = await storage.getNotes();
-    const index = all.findIndex(n => n.id === id);
+  const updateNote = useCallback(async (
+    id: string,
+    updates: Partial<Note>
+  ) => {
+    if (!user) return;
+
+    const allNotes = await storage.getNotes();
+
+    const index = allNotes.findIndex(
+      note => note.id === id && note.userId === user.id
+    );
+
     if (index === -1) return;
-    all[index] = {
-      ...all[index],
+
+    allNotes[index] = {
+      ...allNotes[index],
       ...updates,
+      id: allNotes[index].id,
+      userId: allNotes[index].userId,
       dateUpdated: new Date().toISOString(),
     };
-    await storage.saveNotes(all);
+
+    await storage.saveNotes(allNotes);
     await refreshNotes();
-  }, [refreshNotes]);
+  }, [user, refreshNotes]);
 
   const deleteNote = useCallback(async (id: string) => {
-    const all = await storage.getNotes();
-    const filtered = all.filter(n => n.id !== id);
-    await storage.saveNotes(filtered);
+    if (!user) return;
+
+    const allNotes = await storage.getNotes();
+
+    const updatedNotes = allNotes.filter(
+      note => !(note.id === id && note.userId === user.id)
+    );
+
+    await storage.saveNotes(updatedNotes);
     await refreshNotes();
-  }, [refreshNotes]);
+  }, [user, refreshNotes]);
 
   const getNotesByCategory = useCallback((category: Category) => {
     if (category === 'all') return notes;
-    return notes.filter(n => n.category === category);
+
+    return notes.filter(note => note.category === category);
   }, [notes]);
 
-  const searchNotes = useCallback((query: string, category: Category = 'all') => {
-    const base = getNotesByCategory(category);
-    if (!query.trim()) return base;
-    const q = query.toLowerCase();
-    return base.filter(
-      n =>
-        n.content.toLowerCase().includes(q) ||
-        (n.title && n.title.toLowerCase().includes(q))
+  const searchNotes = useCallback((
+    query: string,
+    category: Category = 'all'
+  ) => {
+    const filteredNotes = getNotesByCategory(category);
+
+    if (!query.trim()) return filteredNotes;
+
+    const search = query.toLowerCase();
+
+    return filteredNotes.filter(note =>
+      note.content.toLowerCase().includes(search) ||
+      (note.title && note.title.toLowerCase().includes(search))
     );
   }, [getNotesByCategory]);
 
-  const sortNotes = useCallback((list: Note[], ascending: boolean) => {
+  const sortNotes = useCallback((
+    list: Note[],
+    ascending: boolean
+  ) => {
     return [...list].sort((a, b) => {
-      const da = new Date(a.dateAdded).getTime();
-      const db = new Date(b.dateAdded).getTime();
-      return ascending ? da - db : db - da;
+      const firstDate = new Date(a.dateAdded).getTime();
+      const secondDate = new Date(b.dateAdded).getTime();
+
+      return ascending
+        ? firstDate - secondDate
+        : secondDate - firstDate;
     });
   }, []);
 
@@ -121,7 +168,11 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 }
 
 export const useNotes = () => {
-  const ctx = useContext(NotesContext);
-  if (!ctx) throw new Error('useNotes must be used within NotesProvider');
-  return ctx;
+  const context = useContext(NotesContext);
+
+  if (!context) {
+    throw new Error('useNotes must be used within NotesProvider');
+  }
+
+  return context;
 };
